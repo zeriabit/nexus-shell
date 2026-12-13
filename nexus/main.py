@@ -12,7 +12,19 @@ def run_line(line: str) -> None:
         raise SystemExit(0)
 
     if argv[0] == "cd":
-        os.chdir(argv[1] if len(argv) > 1 else os.path.expanduser("~"))
+        path = argv[1] if len(argv) > 1 else "~"
+        path = os.path.expanduser(path)
+
+        try:
+            os.chdir(path)
+
+        except FileNotFoundError:
+            print(f"nexus: cd: {path}: No such file or directory")
+        except NotADirectoryError:
+            print(f"nexus: cd: {path}: Not a directory")
+        except PermissionError:
+            print(f"nexus: cd: {path}: Permission denied")
+            
         return
 
     if argv[0] == "pwd":
