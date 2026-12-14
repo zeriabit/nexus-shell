@@ -42,14 +42,24 @@ def run_line(line: str) -> None:
 def repl(source=None) -> None:
     while True:
         try:
-            line = input("nexus $ ")
+            if source:
+                line = source.readline()
+                if not line:
+                    break
+                print(f"nexus $ {line.rstrip()}")
+            else:
+                line = input("nexus $ ")
+
         except EOFError:
             print()
             break
+
         try:
             run_line(line)
         except SystemExit:
             break
+        except OSError as e:
+            print(f"nexus: {e}", file=sys.stderr)
 
 def main() -> None:
     sys.stdout.reconfigure(line_buffering=True)
