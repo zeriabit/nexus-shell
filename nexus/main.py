@@ -34,6 +34,17 @@ def run_line(line: str) -> None:
         print(" ".join(argv[1:]))
         return
 
+    if argv[0] == "help":
+        print("""
+Nexus Shell - Built in commands
+
+cd [directory]  Change the current directory
+pwd             Print the current directory
+echo [text]     Display text
+help            Shows this help message
+exit            Exit Nexus Shell
+        """)
+
     try:
         subprocess.run(argv)
     except FileNotFoundError:
