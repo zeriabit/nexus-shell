@@ -2,6 +2,8 @@ import os
 import shlex
 import subprocess
 import sys
+import readline
+import atexit
 
 def run_line(line: str) -> None:
     argv = shlex.split(line, posix=True)
@@ -38,17 +40,73 @@ def run_line(line: str) -> None:
         print("""
 Nexus Shell - Built in commands
 
-cd [directory]  Change the current directory
-pwd             Print the current directory
-echo [text]     Display text
-help            Shows this help message
-exit            Exit Nexus Shell
+    cd [directory]  Change the current directory
+    pwd             Print the current directory
+    echo [text]     Display text
+    help            Shows this help message
+    exit            Exit Nexus Shell
         """)
+        return
 
     try:
         subprocess.run(argv)
     except FileNotFoundError:
         print(f"nexus: command not found: {argv[0]}", file=sys.stderr)
+
+def completer(text, state):
+    options = []
+
+    if " " not in readline.get_line_buffer():
+        for directory in os.environ.get("PATH", "").split(os.pathsep):
+            directory = directory or "."
+
+            try:
+                for file in os.listdir(directory):
+                    path = os.path.join(directory, file)
+
+                    if (
+                        file.startswith(text)
+                        and os.path.isfile(path)
+                        and os.access(path, os.X_OK)
+                    ):
+                        options.append(file)
+
+            except (PermissionError, FileNotFoundError, NotADirectoryError):
+                continue
+
+    else:
+        directory, partial = os.path.split(text)
+        search_directory = directory or "."
+
+        try:
+            options = [
+                os.path.join(directory, file) if directory else file
+                for file in os.listdir(search_directory)
+                if file.startswith(partial)
+            ]
+        except (PermissionError, FileNotFoundError, NotADirectoryError):
+            pass
+
+    options = sorted(set(options))
+
+    return options[state] if state < len(options) else None
+
+def setup_readline() -> None:
+    history_path = os.path.expanduser("~/.nexus_history")
+
+    readline.set_history_length(1000)
+
+    try:
+        readline.read_history_file(history_path)
+
+    except FileNotFoundError:
+        pass
+
+    readline.set_completer(completer)
+    readline.parse_and_bind("tab: complete")
+    readline.parse_and_bind("set show-all-if-ambiguous on")
+
+    atexit.register(readline.write_history_file, history_path)
 
 def repl(source=None) -> None:
     while True:
@@ -74,10 +132,12 @@ def repl(source=None) -> None:
 
 def main() -> None:
     sys.stdout.reconfigure(line_buffering=True)
+
     if len(sys.argv) > 1:
         with open(sys.argv[1], encoding="utf-8") as f:
             repl(f)
     else:
+        setup_readline()
         repl()
 
 if __name__ == "__main__":
